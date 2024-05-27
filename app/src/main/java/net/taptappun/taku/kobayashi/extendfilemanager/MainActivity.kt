@@ -78,11 +78,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         val nicknameEditText = binding.advertisingNicknameText
-        if(Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1) {
-            nicknameEditText.setText(Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME))
-        } else {
-            nicknameEditText.setText(())
-        }
+        nicknameEditText.setText(Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME))
 
         binding.advertisingStartButton.setOnClickListener {
             if (allPermissionsGranted()) {
