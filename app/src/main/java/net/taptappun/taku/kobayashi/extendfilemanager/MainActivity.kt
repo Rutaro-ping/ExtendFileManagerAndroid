@@ -39,7 +39,6 @@ import org.msgpack.jackson.dataformat.MessagePackMapper
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var nearbyConnectionManager: NearbyConnectionManager
     private lateinit var binding: ActivityMainBinding
     private lateinit var foundListAdapter: FoundListAdapter
     private lateinit var connectionListAdapter: ConnectionListAdapter
@@ -82,7 +81,7 @@ class MainActivity : AppCompatActivity() {
 
         binding.advertisingStartButton.setOnClickListener {
             if (allPermissionsGranted()) {
-                nearbyConnectionManager.startNearbyAdvertising(nicknameEditText.text.toString())
+                NearbyConnectionManager.getInstance(this@MainActivity.applicationContext).startNearbyAdvertising(nicknameEditText.text.toString())
             } else {
                 // permission許可要求
                 ActivityCompat.requestPermissions(
@@ -94,7 +93,7 @@ class MainActivity : AppCompatActivity() {
         }
         binding.discoveryStartButton.setOnClickListener {
             if (allPermissionsGranted()) {
-                nearbyConnectionManager.startDiscovery()
+                NearbyConnectionManager.getInstance(this@MainActivity.applicationContext).startDiscovery()
             } else {
                 // permission許可要求
                 ActivityCompat.requestPermissions(
@@ -104,7 +103,7 @@ class MainActivity : AppCompatActivity() {
                 )
             }
         }
-        nearbyConnectionManager = NearbyConnectionManager(this, receivedPayloadCallback)
+        NearbyConnectionManager.getInstance(this.applicationContext).setPayloadCallback(receivedPayloadCallback)
 
         foundListAdapter = FoundListAdapter(this)
         binding.discoveryFoundListView.adapter = foundListAdapter
@@ -128,15 +127,15 @@ class MainActivity : AppCompatActivity() {
                 val pfd = contentResolver.openFileDescriptor(Uri.parse(willSendBytesMaps["fileUri"].toString()), "r")
                 val payloadRequestSendFile = Payload.fromFile(pfd!!)
                 payloadRequestSendFile.setFileName(willSendBytesMaps["fileName"].toString())
-                nearbyConnectionManager.sendPayload(endpoint, payloadRequestSendFile)
+                NearbyConnectionManager.getInstance(this.applicationContext).sendPayload(endpoint, payloadRequestSendFile)
                 connectionListAdapter.setSendingProgress(endpoint, PayloadTransferUpdate.Status.IN_PROGRESS, 0, pfd.statSize.toInt())
             }
         }
 
         foundListAdapter.setConnectionListener { endpoint: String, endpointInfo: DiscoveredEndpointInfo ->
-            nearbyConnectionManager.requestConnection(nicknameEditText.text.toString(), endpoint)
+            NearbyConnectionManager.getInstance(this.applicationContext).requestConnection(nicknameEditText.text.toString(), endpoint)
         }
-        nearbyConnectionManager.setConnectionCallback(object : NearbyConnectionManager.ConnectionCallback {
+         NearbyConnectionManager.getInstance(this.applicationContext).setConnectionCallback(object : NearbyConnectionManager.ConnectionCallback {
             override fun onDisconnected(endpointId: String) {
                 connectionListAdapter.removeConnectionInfo(endpointId)
             }
@@ -149,9 +148,9 @@ class MainActivity : AppCompatActivity() {
                     .setTitle("${connectionInfo.endpointName} から接続要求を受け取りました")
                     .setMessage("接続しますか?")
                     .setPositiveButton("接続する") { dialog, id ->
-                        nearbyConnectionManager.acceptConnection(endpointId)
+                        NearbyConnectionManager.getInstance(this@MainActivity.applicationContext).acceptConnection(endpointId)
                     }.setNegativeButton("拒否") { dialog, id ->
-                        nearbyConnectionManager.rejectConnection(endpointId)
+                        NearbyConnectionManager.getInstance(this@MainActivity.applicationContext).rejectConnection(endpointId)
                     }
                     .show()
             }
@@ -184,11 +183,11 @@ class MainActivity : AppCompatActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_CODE_START_ADVERTISING_PERMISSIONS) {
             if (allPermissionsGranted()) {
-                nearbyConnectionManager.startNearbyAdvertising(binding.advertisingNicknameText.text.toString())
+                NearbyConnectionManager.getInstance(this.applicationContext).startNearbyAdvertising(binding.advertisingNicknameText.text.toString())
             }
         } else if (requestCode == REQUEST_CODE_START_DISCOVERY_PERMISSIONS) {
             if (allPermissionsGranted()) {
-                nearbyConnectionManager.startDiscovery()
+                NearbyConnectionManager.getInstance(this.applicationContext).startDiscovery()
             }
         }
     }
@@ -218,11 +217,11 @@ class MainActivity : AppCompatActivity() {
                         map["message"] = "OK"
                         val objectMapper: ObjectMapper = MessagePackMapper()
                         val payloadResponseSendFile = Payload.fromBytes(objectMapper.writeValueAsBytes(map))
-                        nearbyConnectionManager.sendPayload(endpointId, payloadResponseSendFile)
+                        NearbyConnectionManager.getInstance(this@MainActivity.applicationContext).sendPayload(endpointId, payloadResponseSendFile)
                     } else if(deserialized["action"] == "responseSendFile") {
                         val pfd = contentResolver.openFileDescriptor(Uri.parse(willSendBytesMaps["fileUri"].toString()), "r")
                         val payload = Payload.fromFile(pfd!!)
-                        nearbyConnectionManager.sendPayload(endpointId, payload)
+                        NearbyConnectionManager.getInstance(this@MainActivity.applicationContext).sendPayload(endpointId, payload)
                     }
                     // 処理
                 }

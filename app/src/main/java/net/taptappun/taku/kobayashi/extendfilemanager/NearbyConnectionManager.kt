@@ -16,9 +16,8 @@ import com.google.android.gms.nearby.connection.Payload
 import com.google.android.gms.nearby.connection.PayloadCallback
 import com.google.android.gms.nearby.connection.Strategy
 
-class NearbyConnectionManager(
-    private val context: Context,
-    private val payloadCallback: PayloadCallback
+class NearbyConnectionManager private constructor(
+    private val context: Context
 ) {
 
     private val nearbyConnectionClient = Nearby.getConnectionsClient(context.applicationContext)
@@ -26,6 +25,7 @@ class NearbyConnectionManager(
     private val mayConnectingEndpointIdNicknames = mutableMapOf<String, String>()
     private val connectSuccessEndpointIds = mutableSetOf<String>()
     private var connectionCallback: ConnectionCallback? = null
+    private var payloadCallback: PayloadCallback? = null
 
     // 探してもらえるようにする
     public fun startNearbyAdvertising(nickname: String) {
@@ -80,8 +80,10 @@ class NearbyConnectionManager(
     }
 
     fun acceptConnection(endpointId: String){
-        connectSuccessEndpointIds.add(endpointId)
-        nearbyConnectionClient.acceptConnection(endpointId, payloadCallback)
+        if(payloadCallback != null) {
+            connectSuccessEndpointIds.add(endpointId)
+            nearbyConnectionClient.acceptConnection(endpointId, payloadCallback!!)
+        }
     }
 
     fun rejectConnection(endpointId: String){
@@ -92,6 +94,10 @@ class NearbyConnectionManager(
 
     fun sendPayload(endpointId: String, payload: Payload){
         nearbyConnectionClient.sendPayload(endpointId, payload)
+    }
+
+    fun setPayloadCallback(callback: PayloadCallback){
+        payloadCallback = callback
     }
 
     fun setConnectionCallback(callback: ConnectionCallback){
@@ -125,9 +131,9 @@ class NearbyConnectionManager(
             // isIncomingConnection: requestを受け取った場合はtrue、送った場合はfalse
             if(connectionInfo.isIncomingConnection){
                 connectionCallback?.onReceivedConnectionRequest(endpointId, connectionInfo)
-            } else {
+            } else if(payloadCallback != null){
                 // 自分から送っているのだから先に承認しちゃう
-                nearbyConnectionClient.acceptConnection(endpointId, payloadCallback)
+                nearbyConnectionClient.acceptConnection(endpointId, payloadCallback!!)
             }
         }
 
@@ -176,5 +182,16 @@ class NearbyConnectionManager(
         fun onConnectionSuccess(endpointId: String, nickname: String)
         fun onEndpointFound(endpointId: String, discoveredEndpointInfo: DiscoveredEndpointInfo)
         fun onEndpointLost(endpointId: String)
+    }
+
+    companion object {
+        private var instance: NearbyConnectionManager? = null
+
+        fun getInstance(context: Context): NearbyConnectionManager {
+            if (instance == null) {
+                instance = NearbyConnectionManager(context.applicationContext)
+            }
+            return instance!!
+        }
     }
 }
