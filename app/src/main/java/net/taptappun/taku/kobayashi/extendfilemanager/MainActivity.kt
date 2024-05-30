@@ -12,27 +12,16 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Log
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.RequiresApi
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.ObjectMapper
 import net.taptappun.taku.kobayashi.extendfilemanager.databinding.ActivityMainBinding
-import com.google.android.gms.nearby.Nearby
-import com.google.android.gms.nearby.connection.AdvertisingOptions
-import com.google.android.gms.nearby.connection.DiscoveryOptions
-import com.google.android.gms.nearby.connection.Strategy
-import com.google.android.gms.nearby.connection.EndpointDiscoveryCallback
 import com.google.android.gms.nearby.connection.DiscoveredEndpointInfo
-import com.google.android.gms.nearby.connection.ConnectionLifecycleCallback
-import com.google.android.gms.nearby.connection.ConnectionsStatusCodes
 import com.google.android.gms.nearby.connection.PayloadCallback
 import com.google.android.gms.nearby.connection.ConnectionInfo
-import com.google.android.gms.nearby.connection.ConnectionResolution
 import com.google.android.gms.nearby.connection.Payload
 import com.google.android.gms.nearby.connection.PayloadTransferUpdate
 import org.msgpack.jackson.dataformat.MessagePackMapper
@@ -67,7 +56,9 @@ class MainActivity : AppCompatActivity() {
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { granted ->
+        if(requestPermissions.all { permission -> granted[permission] == true }) {
 
+        }
     }
 
      override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,11 +75,7 @@ class MainActivity : AppCompatActivity() {
                 NearbyConnectionManager.getInstance(this@MainActivity.applicationContext).startNearbyAdvertising(nicknameEditText.text.toString())
             } else {
                 // permission許可要求
-                ActivityCompat.requestPermissions(
-                    this,
-                    REQUIRED_PERMISSIONS,
-                    REQUEST_CODE_START_ADVERTISING_PERMISSIONS
-                )
+                requestPermissionLauncher.launch(requestPermissions)
             }
         }
         binding.discoveryStartButton.setOnClickListener {
@@ -96,11 +83,7 @@ class MainActivity : AppCompatActivity() {
                 NearbyConnectionManager.getInstance(this@MainActivity.applicationContext).startDiscovery()
             } else {
                 // permission許可要求
-                ActivityCompat.requestPermissions(
-                    this,
-                    REQUIRED_PERMISSIONS,
-                    REQUEST_CODE_START_DISCOVERY_PERMISSIONS
-                )
+                requestPermissionLauncher.launch(requestPermissions)
             }
         }
         NearbyConnectionManager.getInstance(this.applicationContext).setPayloadCallback(receivedPayloadCallback)
@@ -174,25 +157,7 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<String>,
-        grantResults:
-        IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_CODE_START_ADVERTISING_PERMISSIONS) {
-            if (allPermissionsGranted()) {
-                NearbyConnectionManager.getInstance(this.applicationContext).startNearbyAdvertising(binding.advertisingNicknameText.text.toString())
-            }
-        } else if (requestCode == REQUEST_CODE_START_DISCOVERY_PERMISSIONS) {
-            if (allPermissionsGranted()) {
-                NearbyConnectionManager.getInstance(this.applicationContext).startDiscovery()
-            }
-        }
-    }
-
-    private fun allPermissionsGranted() = REQUIRED_PERMISSIONS.all {
+    private fun allPermissionsGranted() = requestPermissions.all {
         ContextCompat.checkSelfPermission(baseContext, it) == PackageManager.PERMISSION_GRANTED
     }
 
@@ -266,20 +231,27 @@ class MainActivity : AppCompatActivity() {
         init {
             System.loadLibrary("extendfilemanager")
         }
-        const val TAG = "NearbyConnectionSample"
-        private const val REQUEST_CODE_START_ADVERTISING_PERMISSIONS = 20
-        private const val REQUEST_CODE_START_DISCOVERY_PERMISSIONS = 30
-        private val REQUIRED_PERMISSIONS =
-            mutableListOf(
+
+        private val requestPermissions: Array<String> get() {
+            val permissions = mutableListOf<String>(
+                Manifest.permission.ACCESS_WIFI_STATE,
+                Manifest.permission.CHANGE_WIFI_STATE,
                 Manifest.permission.ACCESS_COARSE_LOCATION,
                 Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.READ_EXTERNAL_STORAGE,
-            ).apply {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    add(Manifest.permission.BLUETOOTH_ADVERTISE)
-                    add(Manifest.permission.BLUETOOTH_CONNECT)
-                    add(Manifest.permission.BLUETOOTH_SCAN)
-                }
-            }.toTypedArray()
+            )
+            if (Build.VERSION_CODES.TIRAMISU <= Build.VERSION.SDK_INT) {
+                permissions.add(Manifest.permission.NEARBY_WIFI_DEVICES)
+            } else {
+                permissions.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+            }
+            if (Build.VERSION_CODES.S <= Build.VERSION.SDK_INT) {
+                permissions.add(Manifest.permission.BLUETOOTH_ADVERTISE)
+                permissions.add(Manifest.permission.BLUETOOTH_CONNECT)
+                permissions.add(Manifest.permission.BLUETOOTH_SCAN)
+            }
+            return permissions.toTypedArray()
+        }
+
+        const val TAG = "NearbyConnectionSample"
     }
 }
